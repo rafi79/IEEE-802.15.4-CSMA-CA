@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive IEEE 802.15.4 CSMA/CA Simulation</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-size: 28px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            background: linear-gradient(45deg, #3498db, #2980b9);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
+        }
+        
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .btn.reset {
+            background: linear-gradient(45deg, #e74c3c, #c0392b);
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.3);
+        }
+        
+        .btn.auto {
+            background: linear-gradient(45deg, #27ae60, #229954);
+            box-shadow: 0 4px 15px rgba(39, 174, 96, 0.3);
+        }
+        
+        .status-panel {
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 2px solid #dee2e6;
+        }
+        
+        .current-slot {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+        
+        .speed-slider {
+            width: 200px;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .speed-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3498db;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        
+        .diagram-container {
+            overflow-x: auto;
+            margin: 20px 0;
+            border: 3px solid #3498db;
+            border-radius: 15px;
+            padding: 25px;
+            background: linear-gradient(135deg, #f8f9fa, #ffffff);
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .time-slots {
+            display: flex;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        
+        .slot-label {
+            width: 100px;
+            font-weight: bold;
+            color: #2c3e50;
+            font-size: 16px;
+            text-align: center;
+        }
+        
+        .slot {
+            width: 80px;
+            height: 50px;
+            border: 3px solid #34495e;
+            margin-right: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            position: relative;
+            border-radius: 8px;
+            transition: all 0.4s ease;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .slot.current {
+            transform: scale(1.05);
+            border-color: #f39c12;
+            border-width: 4px;
+            box-shadow: 0 0 20px rgba(243, 156, 18, 0.6);
+            z-index: 10;
+        }
+        
+        .node-row {
+            display: flex;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        
+        .node-label {
+            width: 100px;
+            font-weight: bold;
+            color: #2c3e50;
+            font-size: 16px;
+            text-align: center;
+            background: linear-gradient(45deg, #ecf0f1, #bdc3c7);
+            padding: 10px;
+            border-radius: 8px;
+            margin-right: 10px;
+        }
+        
+        /* Enhanced Slot States */
+        .idle { 
+            background: linear-gradient(45deg, #ecf0f1, #d5dbdb); 
+            color: #7f8c8d; 
+        }
+        .backoff { 
+            background: linear-gradient(45deg, #f39c12, #e67e22); 
+            color: white; 
+            animation: pulse 1s infinite;
+        }
+        .cca { 
+            background: linear-gradient(45deg, #3498db, #2980b9); 
+            color: white; 
+            animation: scan 1.5s infinite;
+        }
+        .transmit { 
+            background: linear-gradient(45deg, #27ae60, #229954); 
+            color: white; 
+            animation: transmitting 0.8s infinite;
+        }
+        .collision { 
+            background: linear-gradient(45deg, #e74c3c, #c0392b); 
+            color: white; 
+            animation: shake 0.5s infinite;
+        }
+        .ack { 
+            background: linear-gradient(45deg, #9b59b6, #8e44ad); 
+            color: white; 
+            animation: glow 1s infinite;
+        }
+        .retry { 
+            background: linear-gradient(45deg, #e67e22, #d35400); 
+            color: white; 
+            animation: bounce 1s infinite;
+        }
+        .wait { 
+            background: linear-gradient(45deg, #95a5a6, #7f8c8d); 
+            color: white; 
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        @keyframes scan {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        @keyframes transmitting {
+            0%, 100% { box-shadow: 0 0 5px rgba(39, 174, 96, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(39, 174, 96, 0.8); }
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-2px); }
+            75% { transform: translateX(2px); }
+        }
+        
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 5px rgba(155, 89, 182, 0.5); }
+            50% { box-shadow: 0 0 15px rgba(155, 89, 182, 0.8); }
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+        
+        .legend {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 25px 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 12px;
+            border: 2px solid #dee2e6;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        
+        .legend-color {
+            width: 25px;
+            height: 25px;
+            border-radius: 6px;
+            border: 2px solid #333;
+            flex-shrink: 0;
+        }
+        
+        .event-log {
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .event-log h4 {
+            margin-top: 0;
+            color: #ecf0f1;
+        }
+        
+        .log-entry {
+            margin: 5px 0;
+            opacity: 0;
+            animation: fadeIn 0.5s ease forwards;
+        }
+        
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+        
+        .collision-indicator {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #e74c3c;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 10px;
+            z-index: 15;
+            animation: flash 0.5s infinite;
+        }
+        
+        @keyframes flash {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .metric-card {
+            background: linear-gradient(135deg, #74b9ff, #0984e3);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(116, 185, 255, 0.3);
+        }
+        
+        .metric-value {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #ecf0f1;
+            border-radius: 4px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #3498db, #2980b9);
+            width: 0%;
+            transition: width 0.3s ease;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Interactive IEEE 802.15.4 CSMA/CA Protocol Simulation</h1>
+        
+        <div class="status-panel">
+            <div class="current-slot">Current Time Slot: <span id="currentSlot">0</span></div>
+            <div class="speed-control">
+                <span>Speed:</span>
+                <input type="range" id="speedSlider" class="speed-slider" min="500" max="3000" value="1500" step="100">
+                <span id="speedLabel">Normal</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn" id="startBtn">▶️ Start Simulation</button>
+            <button class="btn" id="pauseBtn" disabled>⏸️ Pause</button>
+            <button class="btn" id="nextBtn">⏭️ Next Step</button>
+            <button class="btn reset" id="resetBtn">🔄 Reset</button>
+            <button class="btn auto" id="autoBtn">🔁 Auto Replay</button>
+        </div>
+        
+        <div class="diagram-container">
+            <!-- Time slot headers -->
+            <div class="time-slots">
+                <div class="slot-label">Time →</div>
+                <div class="slot" data-slot="1" style="background: #2c3e50; color: white;">Slot 1</div>
+                <div class="slot" data-slot="2" style="background: #2c3e50; color: white;">Slot 2</div>
+                <div class="slot" data-slot="3" style="background: #2c3e50; color: white;">Slot 3</div>
+                <div class="slot" data-slot="4" style="background: #2c3e50; color: white;">Slot 4</div>
+                <div class="slot" data-slot="5" style="background: #2c3e50; color: white;">Slot 5</div>
+                <div class="slot" data-slot="6" style="background: #2c3e50; color: white;">Slot 6</div>
+                <div class="slot" data-slot="7" style="background: #2c3e50; color: white;">Slot 7</div>
+                <div class="slot" data-slot="8" style="background: #2c3e50; color: white;">Slot 8</div>
+                <div class="slot" data-slot="9" style="background: #2c3e50; color: white;">Slot 9</div>
+                <div class="slot" data-slot="10" style="background: #2c3e50; color: white;">Slot 10</div>
+            </div>
+            
+            <!-- Node A -->
+            <div class="node-row">
+                <div class="node-label">📡 Node A</div>
+                <div class="slot idle" data-node="A" data-slot="1"></div>
+                <div class="slot idle" data-node="A" data-slot="2"></div>
+                <div class="slot idle" data-node="A" data-slot="3"></div>
+                <div class="slot idle" data-node="A" data-slot="4"></div>
+                <div class="slot idle" data-node="A" data-slot="5"></div>
+                <div class="slot idle" data-node="A" data-slot="6"></div>
+                <div class="slot idle" data-node="A" data-slot="7"></div>
+                <div class="slot idle" data-node="A" data-slot="8"></div>
+                <div class="slot idle" data-node="A" data-slot="9"></div>
+                <div class="slot idle" data-node="A" data-slot="10"></div>
+            </div>
+            
+            <!-- Node B -->
+            <div class="node-row">
+                <div class="node-label">📡 Node B</div>
+                <div class="slot idle" data-node="B" data-slot="1"></div>
+                <div class="slot idle" data-node="B" data-slot="2"></div>
+                <div class="slot idle" data-node="B" data-slot="3"></div>
+                <div class="slot idle" data-node="B" data-slot="4"></div>
+                <div class="slot idle" data-node="B" data-slot="5"></div>
+                <div class="slot idle" data-node="B" data-slot="6"></div>
+                <div class="slot idle" data-node="B" data-slot="7"></div>
+                <div class="slot idle" data-node="B" data-slot="8"></div>
+                <div class="slot idle" data-node="B" data-slot="9"></div>
+                <div class="slot idle" data-node="B" data-slot="10"></div>
+            </div>
+            
+            <!-- Node C -->
+            <div class="node-row">
+                <div class="node-label">📡 Node C</div>
+                <div class="slot idle" data-node="C" data-slot="1"></div>
+                <div class="slot idle" data-node="C" data-slot="2"></div>
+                <div class="slot idle" data-node="C" data-slot="3"></div>
+                <div class="slot idle" data-node="C" data-slot="4"></div>
+                <div class="slot idle" data-node="C" data-slot="5"></div>
+                <div class="slot idle" data-node="C" data-slot="6"></div>
+                <div class="slot idle" data-node="C" data-slot="7"></div>
+                <div class="slot idle" data-node="C" data-slot="8"></div>
+                <div class="slot idle" data-node="C" data-slot="9"></div>
+                <div class="slot idle" data-node="C" data-slot="10"></div>
+            </div>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color idle"></div>
+                <span>IDLE - Node inactive</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color backoff"></div>
+                <span>BO(n) - Backoff countdown</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color cca"></div>
+                <span>CCA - Clear Channel Assessment</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color transmit"></div>
+                <span>TX - Data Transmission</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color collision"></div>
+                <span>COL - Collision Detected</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color ack"></div>
+                <span>ACK - Acknowledgment</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color retry"></div>
+                <span>RETRY - Retransmission attempt</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color wait"></div>
+                <span>WAIT - Waiting for channel</span>
+            </div>
+        </div>
+        
+        <div class="metrics">
+            <div class="metric-card">
+                <div class="metric-value" id="nodeADelay">0</div>
+                <div>Node A Total Delay</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="nodeBDelay">0</div>
+                <div>Node B Total Delay</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="nodeCDelay">0</div>
+                <div>Node C Total Delay</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="throughput">0%</div>
+                <div>Channel Throughput</div>
+            </div>
+        </div>
+        
+        <div class="event-log">
+            <h4>📋 Event Log</h4>
+            <div id="logContent"></div>
+        </div>
+    </div>
+
+    <script>
+        class CSMACASimulation {
+            constructor() {
+                this.currentSlot = 0;
+                this.maxSlots = 10;
+                this.isRunning = false;
+                this.isPaused = false;
+                this.autoReplay = false;
+                this.speed = 1500;
+                this.intervalId = null;
+                
+                // Simulation scenario data
+                this.scenario = [
+                    { // Slot 1
+                        A: { state: 'backoff', content: 'BO(2)', description: 'Node A starts backoff with 2 slots' },
+                        B: { state: 'backoff', content: 'BO(3)', description: 'Node B starts backoff with 3 slots' },
+                        C: { state: 'backoff', content: 'BO(1)', description: 'Node C starts backoff with 1 slot' }
+                    },
+                    { // Slot 2
+                        A: { state: 'backoff', content: 'BO(1)', description: 'Node A countdown continues' },
+                        B: { state: 'backoff', content: 'BO(2)', description: 'Node B countdown continues' },
+                        C: { state: 'cca', content: 'CCA', description: 'Node C performs Clear Channel Assessment' }
+                    },
+                    { // Slot 3
+                        A: { state: 'cca', content: 'CCA', description: 'Node A performs Clear Channel Assessment' },
+                        B: { state: 'backoff', content: 'BO(1)', description: 'Node B countdown continues' },
+                        C: { state: 'transmit', content: 'TX', description: 'Node C starts transmission' }
+                    },
+                    { // Slot 4
+                        A: { state: 'transmit', content: 'TX', description: 'Node A starts transmission (COLLISION!)' },
+                        B: { state: 'cca', content: 'CCA', description: 'Node B detects busy channel' },
+                        C: { state: 'collision', content: 'COL', description: 'Node C collision detected!', collision: true }
+                    },
+                    { // Slot 5
+                        A: { state: 'ack', content: 'ACK', description: 'Node A receives acknowledgment' },
+                        B: { state: 'wait', content: 'WAIT', description: 'Node B waits for channel to clear' },
+                        C: { state: 'retry', content: 'RETRY', description: 'Node C prepares for retry' }
+                    },
+                    { // Slot 6
+                        A: { state: 'idle', content: 'IDLE', description: 'Node A transmission complete' },
+                        B: { state: 'cca', content: 'CCA', description: 'Node B checks channel again' },
+                        C: { state: 'backoff', content: 'BO(4)', description: 'Node C starts exponential backoff' }
+                    },
+                    { // Slot 7
+                        A: { state: 'idle', content: 'IDLE', description: 'Node A remains idle' },
+                        B: { state: 'transmit', content: 'TX', description: 'Node B starts transmission' },
+                        C: { state: 'backoff', content: 'BO(3)', description: 'Node C backoff countdown' }
+                    },
+                    { // Slot 8
+                        A: { state: 'idle', content: 'IDLE', description: 'Node A remains idle' },
+                        B: { state: 'ack', content: 'ACK', description: 'Node B receives acknowledgment' },
+                        C: { state: 'backoff', content: 'BO(2)', description: 'Node C backoff countdown' }
+                    },
+                    { // Slot 9
+                        A: { state: 'idle', content: 'IDLE', description: 'Node A remains idle' },
+                        B: { state: 'idle', content: 'IDLE', description: 'Node B transmission complete' },
+                        C: { state: 'backoff', content: 'BO(1)', description: 'Node C backoff countdown' }
+                    },
+                    { // Slot 10
+                        A: { state: 'idle', content: 'IDLE', description: 'Node A remains idle' },
+                        B: { state: 'idle', content: 'IDLE', description: 'Node B remains idle' },
+                        C: { state: 'cca', content: 'CCA', description: 'Node C ready to check channel' }
+                    }
+                ];
+                
+                this.initializeElements();
+                this.bindEvents();
+                this.updateSpeedLabel();
+            }
+            
+            initializeElements() {
+                this.elements = {
+                    startBtn: document.getElementById('startBtn'),
+                    pauseBtn: document.getElementById('pauseBtn'),
+                    nextBtn: document.getElementById('nextBtn'),
+                    resetBtn: document.getElementById('resetBtn'),
+                    autoBtn: document.getElementById('autoBtn'),
+                    currentSlot: document.getElementById('currentSlot'),
+                    speedSlider: document.getElementById('speedSlider'),
+                    speedLabel: document.getElementById('speedLabel'),
+                    progressFill: document.getElementById('progressFill'),
+                    logContent: document.getElementById('logContent'),
+                    nodeADelay: document.getElementById('nodeADelay'),
+                    nodeBDelay: document.getElementById('nodeBDelay'),
+                    nodeCDelay: document.getElementById('nodeCDelay'),
+                    throughput: document.getElementById('throughput')
+                };
+            }
+            
+            bindEvents() {
+                this.elements.startBtn.addEventListener('click', () => this.start());
+                this.elements.pauseBtn.addEventListener('click', () => this.pause());
+                this.elements.nextBtn.addEventListener('click', () => this.nextStep());
+                this.elements.resetBtn.addEventListener('click', () => this.reset());
+                this.elements.autoBtn.addEventListener('click', () => this.toggleAutoReplay());
+                this.elements.speedSlider.addEventListener('input', (e) => {
+                    this.speed = parseInt(e.target.value);
+                    this.updateSpeedLabel();
+                    if (this.isRunning) {
+                        this.pause();
+                        this.start();
+                    }
+                });
+            }
+            
+            updateSpeedLabel() {
+                const speed = this.speed;
+                if (speed <= 1000) this.elements.speedLabel.textContent = 'Fast';
+                else if (speed <= 2000) this.elements.speedLabel.textContent = 'Normal';
+                else this.elements.speedLabel.textContent = 'Slow';
+            }
+            
+            start() {
+                if (this.currentSlot >= this.maxSlots) {
+                    this.reset();
+                }
+                
+                this.isRunning = true;
+                this.isPaused = false;
+                this.elements.startBtn.disabled = true;
+                this.elements.pauseBtn.disabled = false;
+                
+                this.intervalId = setInterval(() => {
+                    this.nextStep();
+                    if (this.currentSlot >= this.maxSlots) {
+                        this.pause();
+                        if (this.autoReplay) {
+                            setTimeout(() => {
+                                this.reset();
+                                this.start();
+                            }, 2000);
+                        }
+                    }
+                }, this.speed);
+            }
+            
+            pause() {
+                this.isRunning = false;
+                this.isPaused = true;
+                this.elements.startBtn.disabled = false;
+                this.elements.pauseBtn.disabled = true;
+                
+                if (this.intervalId) {
+                    clearInterval(this.intervalId);
+                    this.intervalId = null;
+                }
+            }
+            
+            nextStep() {
+                if (this.currentSlot < this.maxSlots) {
+                    this.currentSlot++;
+                    this.updateSlot();
+                }
+            }
+            
+            reset() {
+                this.pause();
+                this.currentSlot = 0;
+                this.elements.currentSlot.textContent = '0';
+                this.elements.progressFill.style.width = '0%';
+                this.elements.logContent.innerHTML = '';
+                
+                // Reset all slots to idle
+                document.querySelectorAll('[data-node]').forEach(slot => {
+                    slot.className = 'slot idle';
+                    slot.textContent = '';
+                    slot.innerHTML = '';
+                });
+                
+                // Remove current slot highlighting
+                document.querySelectorAll('[data-slot]').forEach(slot => {
+                    slot.classList.remove('current');
+                });
+                
+                this.updateMetrics();
+            }
+            
+            toggleAutoReplay() {
+                this.autoReplay = !this.autoReplay;
+                this.elements.autoBtn.style.background = this.autoReplay ? 
+                    'linear-gradient(45deg, #e74c3c, #c0392b)' : 
+                    'linear-gradient(45deg, #27ae60, #229954)';
+                this.elements.autoBtn.textContent = this.autoReplay ? '⏹️ Stop Auto' : '🔁 Auto Replay';
+            }
+            
+            updateSlot() {
+                this.elements.currentSlot.textContent = this.currentSlot;
+                this.elements.progressFill.style.width = `${(this.currentSlot / this.maxSlots) * 100}%`;
+                
+                // Highlight current time slot
+                document.querySelectorAll('[data-slot]').forEach(slot => {
+                    slot.classList.remove('current');
+                });
+                
+                const currentTimeSlot = document.querySelector(`[data-slot="${this.currentSlot}"]`);
+                if (currentTimeSlot) {
+                    currentTimeSlot.classList.add('current');
+                }
+                
+                // Update node states for current slot
+                if (this.currentSlot > 0 && this.currentSlot <= this.scenario.length) {
+                    const slotData = this.scenario[this.currentSlot - 1];
+                    
+                    ['A', 'B', 'C'].forEach(node => {
+                        const nodeSlot = document.querySelector(`[data-node="${node}"][data-slot="${this.currentSlot}"]`);
+                        if (nodeSlot && slotData[node]) {
+                            const { state, content, description, collision } = slotData[node];
+                            
+                            nodeSlot.className = `slot ${state}`;
+                            nodeSlot.textContent = content;
+                            
+                            if (collision) {
+                                const indicator = document.createElement('div');
+                                indicator.className = 'collision-indicator';
+                                indicator.textContent = '!';
+                                nodeSlot.appendChild(indicator);
+                            }
+                            
+                            this.logEvent(`Slot ${this.currentSlot}: Node ${node} - ${description}`);
+                        }
+                    });
+                }
+                
+                this.updateMetrics();
+            }
+            
+            logEvent(message) {
+                const logEntry = document.createElement('div');
+                logEntry.className = 'log-entry';
+                logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+                this.elements.logContent.appendChild(logEntry);
+                this.elements.logContent.scrollTop = this.elements.logContent.scrollHeight;
+            }
+            
+            updateMetrics() {
+                // Calculate delays based on current progress
+                let nodeADelay = 0, nodeBDelay = 0, nodeCDelay = 0;
+                let successfulTransmissions = 0;
+                
+                // Count delays for each node up to current slot
+                for (let i = 0; i < this.currentSlot && i < this.scenario.length; i++) {
+                    const slotData = this.scenario[i];
+                    
+                    if (slotData.A.state !== 'idle') nodeADelay++;
+                    if (slotData.B.state !== 'idle') nodeBDelay++;
+                    if (slotData.C.state !== 'idle') nodeCDelay++;
+                    
+                    // Count successful ACKs
+                    if (slotData.A.state === 'ack') successfulTransmissions++;
+                    if (slotData.B.state === 'ack') successfulTransmissions++;
+                    if (slotData.C.state === 'ack') successfulTransmissions++;
+                }
+                
+                this.elements.nodeADelay.textContent = `${nodeADelay} slots`;
+                this.elements.nodeBDelay.textContent = `${nodeBDelay} slots`;
+                this.elements.nodeCDelay.textContent = `${nodeCDelay} slots`;
+                
+                const throughput = this.currentSlot > 0 ? (successfulTransmissions / this.currentSlot * 100).toFixed(1) : 0;
+                this.elements.throughput.textContent = `${throughput}%`;
+            }
+        }
+        
+        // Initialize simulation when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            const simulation = new CSMACASimulation();
+            
+            // Add welcome message
+            simulation.logEvent('🚀 CSMA/CA Simulation Ready - Click Start to begin!');
+            simulation.logEvent('📖 This demonstrates delay and throughput in IEEE 802.15.4 WSN');
+        });
+    </script>
+</body>
+</html>
